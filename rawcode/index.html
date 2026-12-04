@@ -80,7 +80,21 @@ body.out .tabs{display:none}
 .note{background:color-mix(in srgb,var(--yel) 22%,var(--card));border-radius:12px;padding:12px 16px;margin:14px 0 4px}
 .exlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
 .ex .mute{font-size:14px;display:block;margin-top:4px}
-.sh,.set{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center}
+.sh,.set{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 44px 32px;gap:8px;align-items:center}
+.sh.uni,.set.uni{grid-template-columns:28px 18px minmax(0,1fr) minmax(0,1fr) 44px 32px}
+.set.uni{row-gap:6px;padding:6px 0;border-top:1px solid var(--line)}.set.uni .n{grid-column:1;grid-row:1/3}.set.uni .tick{grid-column:5;grid-row:1/3}.set.uni .rmset{grid-column:6;grid-row:1/3}
+.side{font-size:13px;font-weight:800;color:var(--mute);text-align:center}
+.rmset{width:32px;height:44px;border:0;border-radius:8px;background:none;color:var(--mute);font-weight:700}.rmset:hover{color:var(--redt)}
+.unitag{display:inline-block;font-size:12px;font-weight:750;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--blue) 14%,var(--card));color:var(--blue);margin-left:6px;vertical-align:middle}
+#sbsave{display:block;opacity:.7;font-size:12px;margin-top:4px}
+.sess button{min-height:40px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:none;color:var(--ink);font-weight:650}
+.chip.g{background:var(--blue);color:#fff}
+dialog{border:0;border-radius:18px;padding:22px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.grades{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:18px 0 10px}
+.grades button{min-height:72px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);display:grid;place-content:center;gap:2px;padding:4px}
+.grades b{font-size:26px;font-weight:850;font-stretch:72%;line-height:1}.grades span{font-size:11px;color:var(--mute);line-height:1.2}
+.grades button:hover,.grades button.on{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
 .sh{font-size:13px;color:var(--mute);margin-top:14px;text-align:center}.sh span:first-child{text-align:left}
 .set{margin-top:6px}.set .n{font-weight:750;color:var(--mute)}
 .set input,.fl input,.exrow input,.authcard input{height:44px;width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 10px}
@@ -204,17 +218,20 @@ td{padding:10px;border-bottom:1px solid var(--line)}
    <div class="card" id="today"></div>
    <div class="card"><h2>Seneste løft</h2><ul class="recent" id="recent"></ul></div>
   </div>
+  <h2 class="sec">Seneste træninger</h2>
+  <div class="card"><ul class="recent sess" id="sesslist"></ul></div>
   <h2 class="sec">Udvalgte øvelser <a href="#progression">Alle øvelser</a></h2>
   <p class="mute small" id="favnote" style="margin:-6px 0 12px"></p>
   <div class="favs" id="favs"></div>
  </section>
 
  <section id="v-traen" class="view band" hidden>
-  <h1>Dagens træning</h1>
+  <h1 id="trtitle">Dagens træning</h1>
   <p class="note" id="restnote" hidden></p>
   <div class="picks" id="progpick"></div>
   <div class="exlist" id="log"></div>
-  <div class="savebar"><div><b id="sbtxt"></b><div class="meter"><div id="sbm"></div></div></div><button class="btn" id="savews">Gem træning</button></div>
+  <div class="row gap" id="delwrap" hidden><span></span><button class="ghost danger" id="delsess">Slet denne træning</button></div>
+  <div class="savebar"><div><b id="sbtxt"></b><div class="meter"><div id="sbm"></div></div><small id="sbsave"></small></div><button class="btn" id="savews">Afslut træning</button></div>
  </section>
 
  <section id="v-programmer" class="view band" hidden>
@@ -238,6 +255,14 @@ td{padding:10px;border-bottom:1px solid var(--line)}
  <div class="band" style="padding-top:0"><p class="acct"><span id="who"></span><button id="logout">Log ud</button></p></div>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
+<dialog id="gradedlg" aria-labelledby="gtitle">
+ <form method="dialog">
+  <h2 id="gtitle">Hvordan gik træningen?</h2>
+  <p class="mute" style="margin:6px 0 0">Giv dig selv en karakter på 7-trinsskalaen.</p>
+  <div class="grades" id="grades"></div>
+  <button class="linkbtn" value="">Tilbage til træningen</button>
+ </form>
+</dialog>
 
 <script>
 {
@@ -271,13 +296,55 @@ let user=null,booted=false;
 
 const STARTER=['Push','Pull','Legs'];
 // Forslag til øvelsesnavne. Brugerens egne, tidligere brugte navne foreslås altid først.
-const LIBRARY=['Barbell Bench Press','Incline Barbell Bench Press','Incline Smith Machine Press','Flat Dumbbell Press','Incline Dumbbell Press','Decline Bench Press','Machine Chest Press','Cable Fly','Low-to-High Cable Fly','Pec Deck Fly','Chest Dips','Push-Up',
-'Overhead Press','Seated Dumbbell Shoulder Press','Machine Shoulder Press','Arnold Press','Dumbbell Lateral Raise','Cable Lateral Raise','Rear Delt Fly','Reverse Pec Deck','Face Pull','Upright Row',
-'Triceps Pushdown','Rope Triceps Pushdown','Overhead Cable Triceps Extension','Skull Crusher','Close-Grip Bench Press','Triceps Dips',
-'Conventional Deadlift','Sumo Deadlift','Rack Pull','Pull-Up','Chin-Up','Lat Pulldown','Close-Grip Lat Pulldown','Single Arm Lat Pulldown','Seated Cable Row','Single Arm Cable Row','Barbell Row','Pendlay Row','Single Arm Dumbbell Row','Chest-Supported T-Bar Row','Machine Row','Straight Arm Pulldown','Back Extension','Barbell Shrug','Dumbbell Shrug',
-'Barbell Curl','EZ-Bar Curl','Dumbbell Curl','Incline Dumbbell Curl','Hammer Curl','Preacher Curl','Cable Curl','Bayesian Cable Curl',
-'Back Squat','Front Squat','Hack Squat','Smith Machine Squat','Goblet Squat','Leg Press','Romanian Deadlift','Bulgarian Split Squat','Walking Lunge','Leg Extension','Lying Leg Curl','Seated Leg Curl','Hip Thrust','Glute Bridge','Standing Calf Raise','Seated Calf Raise','Hip Adduction','Hip Abduction',
-'Cable Crunch','Hanging Leg Raise','Ab Wheel Rollout','Plank'];
+const LIBRARY=[...new Set([
+// Bryst
+'Barbell Bench Press','Paused Bench Press','Spoto Press','Floor Press','Incline Barbell Bench Press','Decline Barbell Bench Press','Smith Machine Bench Press','Incline Smith Machine Press','Decline Smith Machine Press',
+'Flat Dumbbell Press','Incline Dumbbell Press','Decline Dumbbell Press','Neutral-Grip Dumbbell Press','Squeeze Press','Single Arm Dumbbell Press','Single Arm Incline Dumbbell Press',
+'Machine Chest Press','Incline Machine Chest Press','Decline Machine Chest Press','Hammer Strength Chest Press','Single Arm Machine Chest Press','Cable Chest Press','Single Arm Cable Chest Press',
+'Cable Fly','High-to-Low Cable Fly','Low-to-High Cable Fly','Seated Cable Fly','Incline Cable Fly','Single Arm Cable Fly','Single Arm Low-to-High Cable Fly','Dumbbell Fly','Incline Dumbbell Fly','Pec Deck Fly','Single Arm Pec Deck Fly',
+'Chest Dips','Weighted Dips','Assisted Dips','Push-Up','Weighted Push-Up','Deficit Push-Up','Incline Push-Up','Decline Push-Up','Landmine Press','Single Arm Landmine Press','Svend Press',
+// Skuldre
+'Overhead Press','Push Press','Seated Barbell Shoulder Press','Behind-the-Neck Press','Z Press','Smith Machine Shoulder Press','Seated Dumbbell Shoulder Press','Standing Dumbbell Shoulder Press','Single Arm Dumbbell Shoulder Press','Arnold Press','Machine Shoulder Press','Single Arm Machine Shoulder Press',
+'Dumbbell Lateral Raise','Seated Dumbbell Lateral Raise','Single Arm Dumbbell Lateral Raise','Lean-Away Lateral Raise','Cable Lateral Raise','Single Arm Cable Lateral Raise','Behind-the-Back Cable Lateral Raise','Cable Y-Raise','Machine Lateral Raise','Single Arm Machine Lateral Raise','Lu Raise',
+'Dumbbell Front Raise','Barbell Front Raise','Plate Front Raise','Cable Front Raise','Single Arm Cable Front Raise',
+'Rear Delt Fly','Seated Rear Delt Fly','Incline Rear Delt Fly','Cable Rear Delt Fly','Single Arm Cable Rear Delt Fly','Reverse Pec Deck','Single Arm Reverse Pec Deck','Face Pull','Single Arm Face Pull','Rear Delt Row',
+'Upright Row','Cable Upright Row','Dumbbell Upright Row','Cuban Press','Cable External Rotation','Single Arm Cable External Rotation','Dumbbell External Rotation','Cable Internal Rotation',
+// Triceps
+'Triceps Pushdown','Rope Triceps Pushdown','V-Bar Triceps Pushdown','Straight Bar Triceps Pushdown','Reverse-Grip Triceps Pushdown','Single Arm Triceps Pushdown','Single Arm Rope Triceps Pushdown','Single Arm Reverse-Grip Triceps Pushdown',
+'Overhead Cable Triceps Extension','Rope Overhead Triceps Extension','Single Arm Overhead Cable Triceps Extension','Cable Cross-Body Triceps Extension','Single Arm Cable Triceps Kickback','Dumbbell Triceps Kickback','Single Arm Dumbbell Triceps Kickback',
+'Overhead Dumbbell Triceps Extension','Single Arm Overhead Dumbbell Triceps Extension','Skull Crusher','EZ-Bar Skull Crusher','Dumbbell Skull Crusher','Incline Skull Crusher','JM Press','Tate Press','Close-Grip Bench Press','Diamond Push-Up',
+'Triceps Dips','Bench Dips','Machine Dip','Machine Triceps Extension','Single Arm Machine Triceps Extension',
+// Ryg
+'Conventional Deadlift','Sumo Deadlift','Trap Bar Deadlift','Deficit Deadlift','Paused Deadlift','Snatch-Grip Deadlift','Rack Pull','Block Pull',
+'Pull-Up','Weighted Pull-Up','Assisted Pull-Up','Wide-Grip Pull-Up','Neutral-Grip Pull-Up','Chin-Up','Weighted Chin-Up','Assisted Chin-Up',
+'Lat Pulldown','Wide-Grip Lat Pulldown','Close-Grip Lat Pulldown','Neutral-Grip Lat Pulldown','Reverse-Grip Lat Pulldown','Single Arm Lat Pulldown','Single Arm Kneeling Lat Pulldown','Machine Lat Pulldown','Single Arm Machine Lat Pulldown',
+'Straight Arm Pulldown','Rope Straight Arm Pulldown','Single Arm Straight Arm Pulldown','Cable Pullover','Dumbbell Pullover','Machine Pullover',
+'Seated Cable Row','Wide-Grip Seated Cable Row','Single Arm Cable Row','Single Arm High Cable Row','Barbell Row','Pendlay Row','Yates Row','Seal Row','Smith Machine Row','T-Bar Row','Chest-Supported T-Bar Row','Chest-Supported Dumbbell Row','Incline Dumbbell Row',
+'Single Arm Dumbbell Row','Kroc Row','Meadows Row','Single Arm Landmine Row','Machine Row','Single Arm Machine Row','Hammer Strength Row','Single Arm Hammer Strength Row','Low Row Machine','High Row Machine','Single Arm High Row Machine','Inverted Row',
+'Back Extension','45° Back Extension','Reverse Hyperextension','Good Morning','Barbell Shrug','Dumbbell Shrug','Single Arm Dumbbell Shrug','Trap Bar Shrug','Smith Machine Shrug','Cable Shrug','Machine Shrug',
+// Biceps og underarme
+'Barbell Curl','EZ-Bar Curl','Dumbbell Curl','Alternating Dumbbell Curl','Single Arm Dumbbell Curl','Incline Dumbbell Curl','Single Arm Incline Dumbbell Curl','Hammer Curl','Single Arm Hammer Curl','Cross-Body Hammer Curl','Rope Hammer Curl',
+'Preacher Curl','EZ-Bar Preacher Curl','Dumbbell Preacher Curl','Single Arm Dumbbell Preacher Curl','Machine Preacher Curl','Single Arm Machine Preacher Curl','Machine Biceps Curl','Concentration Curl','Spider Curl','Drag Curl','Reverse Curl','Zottman Curl','21s',
+'Cable Curl','Single Arm Cable Curl','Bayesian Cable Curl','High Cable Curl','Single Arm High Cable Curl','Overhead Cable Curl','Lying Cable Curl','Cable Rope Curl',
+'Wrist Curl','Reverse Wrist Curl','Farmer\'s Walk','Single Arm Farmer\'s Carry','Plate Pinch','Dead Hang',
+// Ben
+'Back Squat','High-Bar Squat','Low-Bar Squat','Pause Squat','Box Squat','Front Squat','Safety Bar Squat','Zercher Squat','Hack Squat','Reverse Hack Squat','Pendulum Squat','Belt Squat','Smith Machine Squat','Goblet Squat','V-Squat',
+'Leg Press','Single Leg Leg Press','Horizontal Leg Press','Romanian Deadlift','Dumbbell Romanian Deadlift','Single Leg Romanian Deadlift','Stiff-Leg Deadlift',
+'Bulgarian Split Squat','Smith Machine Bulgarian Split Squat','Split Squat','Walking Lunge','Reverse Lunge','Forward Lunge','Lateral Lunge','Step-Up','Pistol Squat','Sissy Squat',
+'Leg Extension','Single Leg Extension','Lying Leg Curl','Single Leg Lying Leg Curl','Seated Leg Curl','Single Leg Seated Leg Curl','Standing Single Leg Curl','Nordic Curl','Glute-Ham Raise',
+'Hip Thrust','Smith Machine Hip Thrust','Machine Hip Thrust','Single Leg Hip Thrust','Glute Bridge','Cable Pull-Through','Cable Glute Kickback','Glute Kickback Machine','Hip Adduction','Hip Abduction','Cable Hip Abduction',
+'Standing Calf Raise','Seated Calf Raise','Leg Press Calf Raise','Smith Machine Calf Raise','Single Leg Calf Raise','Donkey Calf Raise','Tibialis Raise',
+// Mave
+'Cable Crunch','Machine Crunch','Crunch','Decline Crunch','Weighted Crunch','Sit-Up','Oblique Crunch','Hanging Leg Raise','Hanging Knee Raise','Captain\'s Chair Leg Raise','Lying Leg Raise','Toes-to-Bar','Ab Wheel Rollout','Plank','Side Plank','Russian Twist','Pallof Press','Cable Woodchopper','Dead Bug','Hollow Hold','Dragon Flag',
+// Helkrop
+'Power Clean','Hang Clean','Clean and Jerk','Snatch','Kettlebell Swing','Turkish Get-Up','Sled Push','Sled Pull'])];
+// Én arm/ét ben ad gangen: får felter for venstre og højre side
+const isUni=n=>/\b(single|one|1)[\s-]?(arm|hand|leg)(ed)?\b|\bunilateral\b|\benarms|\benbens|\bbayesian\b|\bconcentration curl|\bkroc row|\bmeadows row/i.test(String(n));
+const GRADES=[[2,'Svag'],[4,'Jævn'],[7,'God'],[10,'Rigtig god'],[12,'Fremragende']];
+const gtxt=g=>g===2?'02':String(g);
+const AUTO_MIN=60; // en åben træning lukkes automatisk efter så mange minutter uden aktivitet
+const fmtSet=s=>s.l||s.r?[s.l&&'V '+nf(s.l.kg)+'×'+s.l.reps,s.r&&'H '+nf(s.r.kg)+'×'+s.r.reps].filter(Boolean).join(' / '):nf(s.kg)+'×'+s.reps;
+const lastStr=L=>L?L.sets.map(fmtSet).join(', ')+' ('+fdate(L.d)+')':'første gang';
 
 let tt;
 function toast(m,undo){const t=$('#toast');t.innerHTML=`<span>${esc(m)}</span>${undo?'<button id="undo">Fortryd</button>':''}`;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),5500);if(undo)$('#undo').onclick=()=>{undo();t.classList.remove('show')}}
@@ -287,12 +354,12 @@ function fail(err){console.error(err);toast('Kunne ikke gemme. Tjek forbindelsen
 async function loadAll(){
  const [p,s,w,st]=await Promise.all([
   sb.from('programs').select('id,name,exercises,position').order('position'),
-  sb.from('sessions').select('id,date,program_id,program_name,exercises,created_at').order('date').order('created_at'),
+  sb.from('sessions').select('id,date,program_id,program_name,exercises,grade,created_at').order('date').order('created_at'),
   sb.from('weights').select('date,kg').order('date'),
   sb.from('settings').select('favorites').maybeSingle()]);
  for(const r of [p,s,w,st])if(r.error)throw r.error;
  S.programs=p.data.map(r=>({id:r.id,name:r.name,ex:r.exercises||[]}));
- S.sessions=s.data.map(r=>({id:r.id,d:r.date,pid:r.program_id,prog:r.program_name,ex:r.exercises||[]}));
+ S.sessions=s.data.map(r=>({id:r.id,d:r.date,pid:r.program_id,prog:r.program_name,ex:r.exercises||[],grade:r.grade}));
  S.weights=w.data.map(r=>({d:r.date,kg:+r.kg}));
  S.fav=st.data?st.data.favorites:null;
  if(S.fav===null&&!S.programs.length&&!S.sessions.length){
@@ -315,7 +382,7 @@ function pushPrograms(){clearTimeout(progTimer);progTimer=setTimeout(async()=>{
 const pushFav=async()=>{const r=await sb.from('settings').upsert({favorites:S.fav,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)fail(r.error)};
 
 // ---------- Udledte data ----------
-const hist=name=>S.sessions.filter(s=>s.ex.some(e=>e.name===name&&e.sets.length)).map(s=>{const e=s.ex.find(x=>x.name===name&&x.sets.length);const top=e.sets.reduce((a,b)=>b.kg>a.kg||(b.kg===a.kg&&b.reps>a.reps)?b:a);return{d:s.d,t:parse(s.d).getTime(),sets:e.sets,top,rm:Math.max(...e.sets.map(x=>e1rm(x.kg,x.reps)))}}).sort((a,b)=>a.t-b.t);
+const hist=(name,excl)=>S.sessions.filter(s=>s.id!==excl&&s.ex.some(e=>e.name===name&&e.sets.length)).map(s=>{const e=s.ex.find(x=>x.name===name&&x.sets.length);const top=e.sets.reduce((a,b)=>b.kg>a.kg||(b.kg===a.kg&&b.reps>a.reps)?b:a);return{d:s.d,t:parse(s.d).getTime(),sets:e.sets,top,rm:Math.max(...e.sets.map(x=>e1rm(x.kg,x.reps)))}}).sort((a,b)=>a.t-b.t);
 // Øvelser med logget historik, senest trænede først
 const doneEx=()=>{const m=new Map();for(const s of S.sessions)for(const e of s.ex)if(e.sets.length)m.set(e.name,s.d);return[...m.entries()].sort((a,b)=>a[1]<b[1]?1:a[1]>b[1]?-1:0).map(x=>x[0])};
 const myEx=()=>[...new Set([...doneEx(),...S.programs.flatMap(p=>p.ex.map(e=>e.name.trim()))])].filter(Boolean);
@@ -428,9 +495,11 @@ function rHero(){
 }
 
 function rOversigt(){
- const sg=suggest(),dt=sessOn(TODAY)[0],mon=addDays(TODAY,-((TODAY.getDay()+6)%7));
+ const sg=suggest(),live=draft&&draft.started&&!draft.edit?draft:null,dt=sessOn(TODAY).filter(s=>!live||s.id!==live.sid)[0],mon=addDays(TODAY,-((TODAY.getDay()+6)%7));
  const strip=st=>[...Array(7)].map((_,i)=>{const d=addDays(st,i),x=sessOn(d)[0],fut=d>TODAY;return`<li class="${iso(d)===iso(TODAY)?'now':''} ${x?'done':''}"><b>${DAYS[d.getDay()]}</b><span>${x?esc(x.prog):fut?'&nbsp;':'hvile'}</span></li>`}).join('');
- $('#today').innerHTML=`<h2>${dt?'Gennemført i dag: '+esc(dt.prog):sg.p?'Forslag i dag: '+esc(sg.p.name):'Ingen programmer endnu'}</h2><p class="mute" style="margin:6px 0 0">${dt?'Godt gået. Næste gang foreslås ud fra sidste uge.':esc(sg.why)}</p><p class="wl">Sidste uge</p><ol class="week" aria-label="Sidste uge">${strip(addDays(mon,-7))}</ol><p class="wl">Denne uge</p><ol class="week" aria-label="Denne uge">${strip(mon)}</ol><a class="btn" href="#traen">Start træning</a>`;
+ $('#today').innerHTML=`<h2>${live?'Træning i gang: '+esc(live.name):dt?'Gennemført i dag: '+esc(dt.prog):sg.p?'Forslag i dag: '+esc(sg.p.name):'Ingen programmer endnu'}</h2><p class="mute" style="margin:6px 0 0">${live?`Den gemmes løbende. Glemmer du at afslutte, lukkes den automatisk efter ${AUTO_MIN} min uden aktivitet.`:dt?'Godt gået. Næste gang foreslås ud fra sidste uge.':esc(sg.why)}</p><p class="wl">Sidste uge</p><ol class="week" aria-label="Sidste uge">${strip(addDays(mon,-7))}</ol><p class="wl">Denne uge</p><ol class="week" aria-label="Denne uge">${strip(mon)}</ol><a class="btn" href="#traen">${live?'Fortsæt træning':'Start træning'}</a>`;
+ $('#sesslist').innerHTML=S.sessions.slice().reverse().slice(0,8).map(s=>{const n=s.ex.reduce((a,e)=>a+e.sets.length,0),on=draft&&draft.sid===s.id;
+  return`<li><div><b>${esc(s.prog)||'Træning'}</b><span class="mute">${fdate(s.d)} · ${s.ex.length} øvelser · ${n} sæt${on?' · åben nu':''}</span></div>${s.grade?`<span class="chip g" title="Karakter">${gtxt(s.grade)}</span>`:'<span class="chip mute">ingen karakter</span>'}<button data-open="${s.id}" aria-label="${on?'Fortsæt':'Åbn'} ${esc(s.prog)} fra ${fdate(s.d)}">${on?'Fortsæt':'Åbn'}</button></li>`}).join('')||'<li class="mute">Ingen træninger logget endnu.</li>';
  const rec=[];for(const s of S.sessions.slice().reverse()){for(const e of s.ex)if(e.sets.length)rec.push({s,e});if(rec.length>=6)break}
  $('#recent').innerHTML=rec.slice(0,6).map(({s,e})=>{const h=hist(e.name),i=h.findIndex(x=>x.d===s.d),top=h[i].top,prev=h[i-1],dl=prev?top.kg-prev.top.kg:0;
   return`<li><div><b>${esc(e.name)}</b><span class="mute">${fdate(s.d)} · ${esc(s.prog)}</span></div><div class="num">${nf(top.kg)} kg × ${top.reps}</div><span class="chip ${dl>0?'up':dl<0?'down':''}">${prev?(dl?sign(dl)+' kg':'samme'):'ny'}</span></li>`}).join('')||'<li class="mute">Ingen træninger logget endnu.</li>';
@@ -442,22 +511,86 @@ function rOversigt(){
 }
 
 let draft=null;
-function buildDraft(p){draft={pid:p.id,name:p.name,ex:p.ex.filter(e=>e.name.trim()).map(e=>{const h=hist(e.name.trim()),L=h.at(-1);
- return{name:e.name.trim(),target:e.reps?e.sets+' × '+e.reps:e.sets+' sæt',last:L?L.sets.map(s=>nf(s.kg)+'×'+s.reps).join(', ')+' ('+fdate(L.d)+')':'første gang',
-  sets:Array.from({length:e.sets},(_,j)=>{const ref=L?(L.sets[j]||L.top):null;return{kg:ref?nf(ref.kg):'',reps:ref?ref.reps:parseInt(e.reps)||'',done:false}})}})}}
-function updProgress(){if(!draft)return;const all=draft.ex.flatMap(e=>e.sets),d=all.filter(s=>s.done).length;$('#sbtxt').textContent=`${d} af ${all.length} sæt udført`;$('#sbm').style.width=(all.length?d/all.length*100:0)+'%'}
+// Et sæt i kladden. Øvelser med én arm/ét ben ad gangen får felter for venstre (l) og højre (r) side.
+function mkSet(name,ref,reps=''){const b=x=>({kg:x?nf(x.kg):'',reps:x?x.reps:reps});return isUni(name)?{l:b(ref&&(ref.l||ref)),r:b(ref&&(ref.r||ref)),done:false}:{...b(ref),done:false}}
+function buildDraft(p){draft={sid:uid(),d:iso(TODAY),pid:p.id,name:p.name,t:Date.now(),started:false,saved:false,edit:false,grade:null,ex:p.ex.filter(e=>e.name.trim()).map(e=>{const n=e.name.trim(),L=hist(n).at(-1);
+ return{name:n,target:e.reps?e.sets+' × '+e.reps:e.sets+' sæt',last:lastStr(L),sets:Array.from({length:e.sets},(_,j)=>mkSet(n,L?(L.sets[j]||L.top):null,L?'':parseInt(e.reps)||''))}})}}
+// En gemt træning åbnes igen som kladde, så man kan rette og tilføje
+function sessToDraft(s){const p=S.programs.find(q=>q.id===s.pid);
+ return{sid:s.id,d:s.d,pid:s.pid,name:s.prog,t:Date.now(),started:false,saved:true,edit:true,grade:s.grade||null,ex:s.ex.map(e=>{const pe=p?.ex.find(x=>norm(x.name)===norm(e.name));
+  return{name:e.name,target:pe?(pe.reps?pe.sets+' × '+pe.reps:pe.sets+' sæt'):e.sets.length+' sæt',last:lastStr(hist(e.name,s.id).filter(h=>h.d<=s.d).at(-1)),sets:e.sets.map(x=>{const d=mkSet(e.name,x);if(x.l||x.r){const b=y=>({kg:y?nf(y.kg):'',reps:y?y.reps:''});d.l=b(x.l);d.r=b(x.r)}d.done=true;return d})}})}}
+// Udfyldte sæt fra kladden i det format, der gemmes
+const num=v=>parseFloat(String(v).replace(',','.'));
+const cleanSide=x=>{if(!x)return null;const kg=num(x.kg),reps=parseInt(x.reps);return!isNaN(kg)&&kg>=0&&reps>0?{kg,reps}:null};
+const exOf=dr=>dr.ex.map(e=>({name:e.name,sets:e.sets.map(s=>{
+ if(!s.l&&!s.r)return cleanSide(s);
+ const l=cleanSide(s.l),r=cleanSide(s.r);if(!l&&!r)return null;
+ const b=[l,r].filter(Boolean).reduce((a,c)=>e1rm(c.kg,c.reps)>e1rm(a.kg,a.reps)?c:a),o={kg:b.kg,reps:b.reps};if(l)o.l=l;if(r)o.r=r;return o}).filter(Boolean)})).filter(e=>e.sets.length);
+
+// ---------- Automatisk gem ----------
+// Kladden ligger lokalt (overlever genindlæsning) og gemmes løbende i databasen, så en glemt træning aldrig går tabt.
+const DKEY=()=>'cpl-draft-'+(user?.id||'x');
+function storeDraft(){try{draft&&(draft.started||draft.edit)?localStorage.setItem(DKEY(),JSON.stringify(draft)):localStorage.removeItem(DKEY())}catch(e){}}
+function loadDraft(){try{const d=JSON.parse(localStorage.getItem(DKEY()));return d&&d.sid&&Array.isArray(d.ex)?d:null}catch(e){return null}}
+let syncTimer,syncing=Promise.resolve();
+function touch(){if(!draft)return;draft.started=true;draft.t=Date.now();storeDraft();updSaved();clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncDraft(),2000)}
+async function doSync(dr){
+ const ex=exOf(dr);
+ if(!ex.length){if(dr.saved){const r=await sb.from('sessions').delete().eq('id',dr.sid);if(r.error)throw r.error;dr.saved=false;S.sessions=S.sessions.filter(s=>s.id!==dr.sid)}return}
+ const r=await sb.from('sessions').upsert({id:dr.sid,date:dr.d,program_id:dr.pid||null,program_name:dr.name||'',exercises:ex,grade:dr.grade||null,updated_at:new Date().toISOString()});
+ if(r.error)throw r.error;
+ dr.saved=true;dr.syncedAt=Date.now();
+ const row={id:dr.sid,d:dr.d,pid:dr.pid,prog:dr.name,ex,grade:dr.grade||null},i=S.sessions.findIndex(x=>x.id===dr.sid);
+ if(i>=0)S.sessions[i]=row;else{S.sessions.push(row);S.sessions.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0)}
+}
+function syncDraft(dr=draft){clearTimeout(syncTimer);if(!dr)return Promise.resolve(true);
+ const p=syncing.then(()=>doSync(dr)).then(()=>{if(dr===draft){storeDraft();updSaved()}return true},e=>{fail(e);return false});syncing=p;return p}
+function updSaved(){const el=$('#sbsave');if(!el)return;el.textContent=!draft?'':draft.syncedAt?'Gemt automatisk '+new Date(draft.syncedAt).toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'}):draft.saved?'Gemt':draft.started?'Gemmes automatisk…':''}
+// Afslut/luk kladden. Returnerer false, hvis den ikke kunne gemmes (så beholdes den).
+async function closeDraft(auto){const dr=draft;if(!dr)return true;
+ if(dr.started&&!await syncDraft(dr))return false;
+ if(draft===dr){draft=null;storeDraft()}
+ if(auto&&dr.saved&&dr.started)toast(`${dr.name||'Træningen'} fra ${fdate(dr.d)} blev lukket og gemt automatisk. Du kan åbne den igen under Seneste træninger.`);
+ return true}
+let closing=false;
+async function checkStale(){
+ if(!booted||closing||!draft||!(draft.started||draft.edit))return;
+ if(Date.now()-draft.t<AUTO_MIN*6e4&&(draft.edit||draft.d===iso(mkToday())))return;
+ closing=true;const ok=await closeDraft(true);closing=false;if(ok)render()}
+setInterval(checkStale,60000);
+addEventListener('online',()=>{if(draft?.started)syncDraft()});
+addEventListener('pagehide',()=>{if(draft?.started)syncDraft()});
+const resetFresh=()=>{if(draft&&!draft.started&&!draft.edit)draft=null};
+
+function updProgress(){if(!draft)return;const all=draft.ex.flatMap(e=>e.sets),d=all.filter(s=>s.done).length;$('#sbtxt').textContent=`${d} af ${all.length} sæt udført`;$('#sbm').style.width=(all.length?d/all.length*100:0)+'%';updSaved()}
+const inp=(e,i,j,k,v,sd)=>`<input inputmode="${k==='kg'?'decimal':'numeric'}" aria-label="${esc(e.name)} sæt ${j+1}${sd?(sd==='l'?' venstre':' højre'):''} ${k}" data-i="${i}" data-j="${j}" data-k="${k}"${sd?` data-s="${sd}"`:''} value="${esc(v)}">`;
+function setRow(e,i,s,j){
+ const btns=`<button class="tick" data-tick="${i},${j}" aria-label="Sæt ${j+1} udført">✓</button><button class="rmset" data-rmset="${i},${j}" aria-label="Fjern sæt ${j+1} fra ${esc(e.name)}" title="Fjern sæt">✕</button>`;
+ if(s.l||s.r)return`<div class="set uni ${s.done?'done':''}"><span class="n">${j+1}</span>${btns}<span class="side" title="Venstre">V</span>${inp(e,i,j,'kg',s.l.kg,'l')}${inp(e,i,j,'reps',s.l.reps,'l')}<span class="side" title="Højre">H</span>${inp(e,i,j,'kg',s.r.kg,'r')}${inp(e,i,j,'reps',s.r.reps,'r')}</div>`;
+ return`<div class="set ${s.done?'done':''}"><span class="n">${j+1}</span>${inp(e,i,j,'kg',s.kg)}${inp(e,i,j,'reps',s.reps)}${btns}</div>`}
 function rTraen(){
- const sg=suggest();
- if(S.ui.pday!==iso(TODAY)||!S.programs.some(p=>p.id===S.ui.pid)){S.ui.pid=sg.p?.id;S.ui.pday=iso(TODAY);saveUi()}
- const p=S.programs.find(q=>q.id===S.ui.pid);
- if(p&&(!draft||draft.pid!==p.id))buildDraft(p);
- $('#restnote').hidden=false;$('#restnote').textContent=sg.why+'.'+(sg.p&&S.sessions.length?` ${sg.p.name} er foreslået, men du kan frit vælge et andet program.`:'');
+ const sg=suggest(),busy=draft&&(draft.started||draft.edit);
+ if(busy)S.ui.pid=draft.pid;
+ else{
+  if(S.ui.pday!==iso(TODAY)||!S.programs.some(p=>p.id===S.ui.pid)){S.ui.pid=sg.p?.id;S.ui.pday=iso(TODAY);saveUi()}
+  const p=S.programs.find(q=>q.id===S.ui.pid);
+  if(!p)draft=null;else if(!draft||draft.pid!==p.id||draft.d!==iso(TODAY))buildDraft(p)}
+ const p=draft&&S.programs.find(q=>q.id===draft.pid),ed=!!draft?.edit;
+ $('#trtitle').textContent=ed?'Redigér træning':'Dagens træning';
+ $('#restnote').hidden=false;
+ $('#restnote').textContent=ed?`${draft.name||'Træning'} fra ${fdate(draft.d)}${draft.grade?' · karakter '+gtxt(draft.grade):''}. Ret, tilføj eller fjern. Ændringer gemmes automatisk.`
+  :busy?`${draft.name} er i gang og gemmes løbende. Glemmer du at afslutte, lukkes den automatisk efter ${AUTO_MIN} min uden aktivitet.`
+  :sg.why+'.'+(sg.p&&S.sessions.length?` ${sg.p.name} er foreslået, men du kan frit vælge et andet program.`:'');
+ $('#progpick').hidden=ed;
  $('#progpick').innerHTML=S.programs.map(q=>`<button class="pick ${q.id===S.ui.pid?'on':''}" data-pid="${q.id}" aria-pressed="${q.id===S.ui.pid}"><b>${esc(q.name)||'Uden navn'}</b><span>${lastTxt(q)}</span></button>`).join('')+'<button class="ghost" id="tonewprog">+ Nyt program</button>';
- if(!p){$('#log').innerHTML='<p class="mute">Opret et program under Programmer først.</p>';$('#sbtxt').textContent='';return}
- $('#log').innerHTML=draft.ex.map((e,i)=>`<article class="card ex"><div class="exh"><h3>${esc(e.name)}</h3><button class="rm" data-rmex="${i}" aria-label="Fjern ${esc(e.name)} fra dagens træning">✕</button></div><span class="mute">Mål ${esc(e.target)} · Sidst: ${esc(e.last)}</span>
-  <div class="sh"><span>Sæt</span><span>kg</span><span>reps</span><span></span></div>
-  ${e.sets.map((s,j)=>`<div class="set ${s.done?'done':''}"><span class="n">${j+1}</span><input inputmode="decimal" aria-label="${esc(e.name)} sæt ${j+1} kg" data-i="${i}" data-j="${j}" data-k="kg" value="${esc(s.kg)}"><input inputmode="numeric" aria-label="${esc(e.name)} sæt ${j+1} reps" data-i="${i}" data-j="${j}" data-k="reps" value="${esc(s.reps)}"><button class="tick" data-tick="${i},${j}" aria-label="Sæt ${j+1} udført">✓</button></div>`).join('')}
-  <button class="ghost" data-addset="${i}">+ Tilføj sæt</button></article>`).join('')+`<article class="card ex addcard"><h3>${draft.ex.length?'Tilføj øvelse':'Programmet er tomt'}</h3><span class="mute">${draft.ex.length?'Øvelsen':'Tilføj din første øvelse. Den'} kommer også med i ${esc(p.name)||'programmet'} næste gang.</span><div class="addrow"><input id="newex" data-sugg="draft" placeholder="Fx Incline Dumbbell Press" autocomplete="off" autocapitalize="words" aria-label="Ny øvelse"><button class="btn" id="addexbtn">Tilføj</button></div></article>`;
+ $('#savews').textContent=ed?'Gem og luk':'Afslut træning';
+ $('#delwrap').hidden=!draft?.saved;
+ if(!draft){$('#log').innerHTML='<p class="mute">Opret et program under Programmer først.</p>';$('#sbtxt').textContent='';updSaved();return}
+ $('#log').innerHTML=draft.ex.map((e,i)=>{const uni=e.sets.some(s=>s.l||s.r)||isUni(e.name);
+  return`<article class="card ex"><div class="exh"><h3>${esc(e.name)}${uni?'<span class="unitag">V/H</span>':''}</h3><button class="rm" data-rmex="${i}" aria-label="Fjern ${esc(e.name)} fra træningen">✕</button></div><span class="mute">Mål ${esc(e.target)} · Sidst: ${esc(e.last)}</span>
+  <div class="sh ${uni?'uni':''}"><span>Sæt</span>${uni?'<span></span>':''}<span>kg</span><span>reps</span><span></span><span></span></div>
+  ${e.sets.map((s,j)=>setRow(e,i,s,j)).join('')}
+  <button class="ghost" data-addset="${i}">+ Tilføj sæt</button></article>`}).join('')+`<article class="card ex addcard"><h3>${draft.ex.length?'Tilføj øvelse':'Programmet er tomt'}</h3><span class="mute">${p&&!ed?(draft.ex.length?'Øvelsen':'Tilføj din første øvelse. Den')+' kommer også med i '+(esc(p.name)||'programmet')+' næste gang.':'Øvelsen tilføjes kun til denne træning.'}</span><div class="addrow"><input id="newex" data-sugg="draft" placeholder="Fx Single Arm Triceps Pushdown" autocomplete="off" autocapitalize="words" aria-label="Ny øvelse"><button class="btn" id="addexbtn">Tilføj</button></div></article>`;
  updProgress();
 }
 
@@ -484,7 +617,7 @@ function rProgr(){
  $('#favbtn').textContent=fav?'★ Vises på forsiden':'☆ Vis på forsiden';$('#favbtn').setAttribute('aria-pressed',fav);
  $('#exstats').innerHTML=h.length?[[nf(L.rm,1)+' kg','Estimeret 1RM nu'],[h.length>1&&F.rm?(L.rm>=F.rm?'+':'−')+nf(Math.abs((L.rm-F.rm)/F.rm*100),0)+' %':'–','Siden '+fdate(F.d)],[nf(best.top.kg)+' × '+best.top.reps,'Tungeste sæt, '+fdate(best.d)],[h.length,'Træninger logget']].map(([a,b])=>`<div class="stat"><b>${a}</b><span>${b}</span></div>`).join(''):'<p class="mute">Ingen sæt logget for denne øvelse endnu.</p>';
  chart($('#exchart'),[{pts:h.map(x=>({t:x.t,y:x.rm})),color:'var(--blue)',area:true},{pts:h.map(x=>({t:x.t,y:x.top.kg})),color:'var(--red)',dots:true,w:2,dash:true}],{fmt:p=>nf(p.y)+' kg est. 1RM'});
- $('#extable').innerHTML=h.length?`<table class="stack"><thead><tr><th>Dato</th><th>Sæt (kg × reps)</th><th class="r">Tungeste</th><th class="r">Est. 1RM</th></tr></thead><tbody>${h.slice().reverse().slice(0,10).map(x=>`<tr><td class="nw">${fdate(x.d)}</td><td>${x.sets.map(s=>nf(s.kg)+'×'+s.reps).join(', ')}</td><td class="r nw">${nf(x.top.kg)} kg</td><td class="r nw">${nf(x.rm)} kg</td></tr>`).join('')}</tbody></table>`:'';
+ $('#extable').innerHTML=h.length?`<table class="stack"><thead><tr><th>Dato</th><th>Sæt (kg × reps)</th><th class="r">Tungeste</th><th class="r">Est. 1RM</th></tr></thead><tbody>${h.slice().reverse().slice(0,10).map(x=>`<tr><td class="nw">${fdate(x.d)}</td><td>${x.sets.map(fmtSet).join(', ')}</td><td class="r nw">${nf(x.top.kg)} kg</td><td class="r nw">${nf(x.rm)} kg</td></tr>`).join('')}</tbody></table>`:'';
 }
 
 const VIEWS={oversigt:rOversigt,traen:rTraen,programmer:rProg,progression:rProgr};
@@ -497,7 +630,7 @@ function render(){
  VIEWS[v]();
 }
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&iso(mkToday())!==iso(TODAY)){TODAY=mkToday();$('#wdate').value=iso(TODAY);$('#wdate').max=iso(TODAY);draft=null;render()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&iso(mkToday())!==iso(TODAY)){TODAY=mkToday();$('#wdate').value=iso(TODAY);$('#wdate').max=iso(TODAY);resetFresh();render()}if(document.visibilityState==='visible')checkStale()});
 
 // ---------- Handlinger ----------
 $('#wdate').value=iso(TODAY);$('#wdate').max=iso(TODAY);
@@ -513,41 +646,73 @@ $('#wform').onsubmit=async e=>{e.preventDefault();const kg=parseFloat($('#win').
 document.addEventListener('click',e=>{const a=e.target.closest('[data-ex]');if(!a)return;S.ui.ex=a.dataset.ex;saveUi();if(location.hash==='#progression'){e.preventDefault();rProgr()}});
 $('#favbtn').onclick=()=>{const n=S.ui.ex;if(!n)return;if(S.fav.includes(n))S.fav=S.fav.filter(x=>x!==n);else{if(S.fav.length>=4){toast('Højst 4 øvelser på forsiden');return}S.fav.push(n)}pushFav();rProgr()};
 
-$('#progpick').onclick=e=>{
+$('#progpick').onclick=async e=>{
  if(e.target.closest('#tonewprog')){const p={id:uid(),name:'Nyt program',ex:[]};S.programs.push(p);S.ui.edit=p.id;saveUi();pushPrograms();location.hash='programmer';setTimeout(()=>$('#pname')?.select(),50);return}
- const b=e.target.closest('[data-pid]');if(!b)return;S.ui.pid=b.dataset.pid;S.ui.pday=iso(TODAY);saveUi();draft=null;rTraen()};
-$('#log').addEventListener('input',e=>{const t=e.target;if(t.dataset.k&&draft)draft.ex[t.dataset.i].sets[t.dataset.j][t.dataset.k]=t.value});
+ const b=e.target.closest('[data-pid]');if(!b||b.dataset.pid===draft?.pid)return;
+ // En påbegyndt træning gemmes, før et andet program vælges
+ if(draft?.started){const had=exOf(draft).length;if(!await closeDraft(false))return;if(had)toast('Den påbegyndte træning er gemt. Du finder den under Seneste træninger.')}
+ S.ui.pid=b.dataset.pid;S.ui.pday=iso(TODAY);saveUi();draft=null;rTraen()};
+$('#log').addEventListener('input',e=>{const t=e.target;if(!t.dataset.k||!draft)return;const s=draft.ex[t.dataset.i].sets[t.dataset.j];(t.dataset.s?s[t.dataset.s]:s)[t.dataset.k]=t.value;touch()});
 function addDraftEx(raw){
- const name=raw.replace(/\s+/g,' ').trim(),p=S.programs.find(q=>q.id===draft?.pid);if(!name||!p)return;
- if(draft.ex.some(e=>norm(e.name)===norm(name))){toast(`${name} er allerede med i dag`);return}
- const L=hist(name).at(-1),n=L?L.sets.length:3;
- draft.ex.push({name,target:n+' sæt',last:L?L.sets.map(s=>nf(s.kg)+'×'+s.reps).join(', ')+' ('+fdate(L.d)+')':'første gang',sets:Array.from({length:n},(_,j)=>{const r=L?(L.sets[j]||L.top):null;return{kg:r?nf(r.kg):'',reps:r?r.reps:'',done:false}})});
- if(!p.ex.some(e=>norm(e.name)===norm(name))){p.ex.push({name,sets:n,reps:''});pushPrograms()}
+ const name=raw.replace(/\s+/g,' ').trim();if(!name||!draft)return;
+ const p=S.programs.find(q=>q.id===draft.pid);
+ if(draft.ex.some(e=>norm(e.name)===norm(name))){toast(`${name} er allerede med i træningen`);return}
+ const L=hist(name,draft.sid).at(-1),n=L?L.sets.length:3,x={name,target:n+' sæt',last:lastStr(L),sets:Array.from({length:n},(_,j)=>mkSet(name,L?(L.sets[j]||L.top):null))};
+ if(p&&!draft.edit&&!p.ex.some(e=>norm(e.name)===norm(name))){p.ex.push({name,sets:n,reps:''});x.added=true;pushPrograms()}
+ draft.ex.push(x);touch();
  const i=draft.ex.length-1;rTraen();document.querySelector(`[data-i="${i}"][data-k="kg"]`)?.focus();
 }
 $('#log').addEventListener('picked',e=>{if(e.target.id==='newex')addDraftEx(e.target.value)});
 $('#log').addEventListener('keydown',e=>{if(e.target.id==='newex'&&e.key==='Enter'){e.preventDefault();closeSug();addDraftEx(e.target.value)}});
 $('#log').addEventListener('click',e=>{
- if(e.target.closest('#addexbtn')){closeSug();addDraftEx($('#newex').value);return}
- const rm=e.target.closest('[data-rmex]');
- if(rm){const[x]=draft.ex.splice(+rm.dataset.rmex,1);rTraen();toast(`${x.name} fjernet fra dagens træning`);return}
- const t=e.target.closest('[data-tick]');
- if(t){const[i,j]=t.dataset.tick.split(','),s=draft.ex[i].sets[j];s.done=!s.done;t.closest('.set').classList.toggle('done',s.done);updProgress();return}
- const a=e.target.closest('[data-addset]');
- if(a){const ex=draft.ex[a.dataset.addset],l=ex.sets.at(-1)||{kg:'',reps:''};ex.sets.push({kg:l.kg,reps:l.reps,done:false});rTraen();
-  const ins=document.querySelectorAll(`[data-i="${a.dataset.addset}"][data-k="kg"]`);ins[ins.length-1]?.focus()}});
-$('#savews').onclick=async()=>{
  if(!draft)return;
- const ex=draft.ex.map(e=>({name:e.name,sets:e.sets.map(s=>({kg:parseFloat(String(s.kg).replace(',','.')),reps:parseInt(s.reps)})).filter(s=>!isNaN(s.kg)&&s.kg>=0&&s.reps>0)})).filter(e=>e.sets.length);
- if(!ex.length){toast('Udfyld mindst ét sæt med kg og reps');return}
- const prs=ex.filter(e=>{const h=hist(e.name);return h.length&&Math.max(...e.sets.map(s=>e1rm(s.kg,s.reps)))>Math.max(...h.map(x=>x.rm))}).map(e=>e.name);
- const sess={id:uid(),d:iso(TODAY),pid:draft.pid,prog:draft.name,ex};
- $('#savews').disabled=true;
- const r=await sb.from('sessions').insert({id:sess.id,date:sess.d,program_id:sess.pid,program_name:sess.prog,exercises:ex});
- $('#savews').disabled=false;
- if(r.error)return fail(r.error);
- S.sessions.push(sess);draft=null;location.hash='oversigt';
- toast(prs.length?`Træning gemt. Ny rekord i ${prs.join(', ')}`:'Træning gemt',async()=>{const u=await sb.from('sessions').delete().eq('id',sess.id);if(u.error)return fail(u.error);S.sessions=S.sessions.filter(s=>s.id!==sess.id);render()})};
+ if(e.target.closest('#addexbtn')){closeSug();addDraftEx($('#newex').value);return}
+ const dr=draft,rm=e.target.closest('[data-rmex]');
+ if(rm){
+  // Fjern øvelsen. Blev den lige tilføjet under denne træning, fjernes den også fra programmet igen.
+  const i=+rm.dataset.rmex,[x]=dr.ex.splice(i,1),p=S.programs.find(q=>q.id===dr.pid);let pi=-1,pe=null;
+  if(x.added&&p){pi=p.ex.findIndex(q=>norm(q.name)===norm(x.name));if(pi>=0){[pe]=p.ex.splice(pi,1);pushPrograms()}}
+  touch();rTraen();
+  toast(`${x.name} fjernet${pe?' (også fra '+p.name+')':''}`,()=>{if(draft!==dr)return;dr.ex.splice(i,0,x);if(pe){p.ex.splice(pi,0,pe);pushPrograms()}touch();rTraen()});return}
+ const rs=e.target.closest('[data-rmset]');
+ if(rs){const[i,j]=rs.dataset.rmset.split(',').map(Number),ex=dr.ex[i],[x]=ex.sets.splice(j,1);touch();rTraen();
+  toast(`Sæt ${j+1} fjernet fra ${ex.name}`,()=>{if(draft!==dr)return;ex.sets.splice(j,0,x);touch();rTraen()});return}
+ const t=e.target.closest('[data-tick]');
+ if(t){const[i,j]=t.dataset.tick.split(','),s=dr.ex[i].sets[j];s.done=!s.done;t.closest('.set').classList.toggle('done',s.done);touch();updProgress();return}
+ const a=e.target.closest('[data-addset]');
+ if(a){const ex=dr.ex[a.dataset.addset],l=ex.sets.at(-1);ex.sets.push(l?{...JSON.parse(JSON.stringify(l)),done:false}:mkSet(ex.name,null));touch();rTraen();
+  const ins=document.querySelectorAll(`[data-i="${a.dataset.addset}"][data-k="kg"]`);ins[ins.length-(isUni(ex.name)?2:1)]?.focus()}});
+
+// ---------- Afslut med karakter ----------
+const dlg=$('#gradedlg');
+$('#grades').innerHTML=GRADES.map(([g,t])=>`<button value="${g}"><b>${gtxt(g)}</b><span>${t}</span></button>`).join('');
+$('#savews').onclick=()=>{
+ if(!draft)return;
+ if(!exOf(draft).length){toast('Udfyld mindst ét sæt med kg og reps');return}
+ dlg.querySelectorAll('.grades button').forEach(b=>b.classList.toggle('on',+b.value===draft.grade));
+ dlg.returnValue='';dlg.showModal()};
+dlg.addEventListener('close',async()=>{
+ const g=+dlg.returnValue,dr=draft;if(!g||!dr)return;
+ dr.grade=g;dr.started=true;
+ const ex=exOf(dr),prs=dr.edit?[]:ex.filter(e=>{const h=hist(e.name,dr.sid);return h.length&&Math.max(...e.sets.map(s=>e1rm(s.kg,s.reps)))>Math.max(...h.map(x=>x.rm))}).map(e=>e.name);
+ $('#savews').disabled=true;const ok=await syncDraft(dr);$('#savews').disabled=false;
+ if(!ok)return;
+ if(draft===dr){draft=null;storeDraft()}
+ const msg=(dr.edit?'Træning opdateret':'Træning gemt')+` · karakter ${gtxt(g)}`+(prs.length?`. Ny rekord i ${prs.join(', ')}`:'');
+ if(location.hash==='#oversigt')render();else location.hash='oversigt';
+ toast(msg)});
+$('#delsess').onclick=async()=>{
+ const dr=draft;if(!dr)return;clearTimeout(syncTimer);await syncing;
+ const s=S.sessions.find(x=>x.id===dr.sid);
+ if(s){const r=await sb.from('sessions').delete().eq('id',s.id);if(r.error)return fail(r.error);S.sessions=S.sessions.filter(x=>x!==s)}
+ if(draft===dr){draft=null;storeDraft()}
+ if(location.hash==='#oversigt')render();else location.hash='oversigt';
+ if(s)toast('Træning slettet',async()=>{const u=await sb.from('sessions').insert({id:s.id,date:s.d,program_id:s.pid||null,program_name:s.prog||'',exercises:s.ex,grade:s.grade||null});if(u.error)return fail(u.error);S.sessions.push(s);S.sessions.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);render()})};
+// Åbn en gemt træning igen for at rette eller tilføje
+$('#sesslist').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-open]');if(!b)return;const id=b.dataset.open;
+ if(draft?.sid!==id){const s=S.sessions.find(x=>x.id===id);if(!s)return;if(!await closeDraft(false))return;draft=sessToDraft(s);storeDraft()}
+ location.hash='traen'});
 
 const flash=()=>{const s=$('#saved');if(s)s.textContent='Gemt '+new Date().toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})};
 $('#plist').onclick=e=>{
@@ -558,16 +723,16 @@ $('#editor').addEventListener('input',e=>{
  if(t.id==='pname')p.name=t.value;
  else if(t.dataset.f){const x=p.ex[t.dataset.i];x[t.dataset.f]=t.dataset.f==='sets'?Math.min(12,Math.max(1,parseInt(t.value)||1)):t.value}
  else return;
- draft=null;pushPrograms();rPlist()});
+ resetFresh();pushPrograms();rPlist()});
 $('#editor').addEventListener('click',e=>{
  const p=curProg(),t=e.target.closest('button');if(!p||!t)return;
- const snap=JSON.stringify(S.programs),pid=p.id,undo=()=>{S.programs=JSON.parse(snap);S.ui.edit=pid;draft=null;pushPrograms();rProg()};
+ const snap=JSON.stringify(S.programs),pid=p.id,undo=()=>{S.programs=JSON.parse(snap);S.ui.edit=pid;resetFresh();pushPrograms();rProg()};
  if(t.dataset.mv){const[i,dir]=t.dataset.mv.split(',').map(Number);const[x]=p.ex.splice(i,1);p.ex.splice(i+dir,0,x)}
  else if(t.dataset.del){const[x]=p.ex.splice(+t.dataset.del,1);toast(`${x.name||'Øvelse'} fjernet`,undo)}
  else if(t.id==='addex')p.ex.push({name:'',sets:3,reps:''});
  else if(t.id==='delprog'){S.programs=S.programs.filter(q=>q!==p);S.ui.edit=null;toast(`${p.name||'Program'} slettet`,undo)}
  else return;
- draft=null;pushPrograms();rProg();
+ resetFresh();pushPrograms();rProg();
  if(t.id==='addex'){const ins=document.querySelectorAll('[data-f="name"]');ins[ins.length-1]?.focus()}});
 
 // ---------- Login ----------
@@ -615,16 +780,16 @@ async function start(){
  if(booted||starting)return;starting=true;
  $('#auth').hidden=true;$('#loading').hidden=false;
  try{const u=await sb.auth.getUser();if(u.data?.user)user=u.data.user;await loadAll()}catch(err){console.error(err);starting=false;$('#loading').innerHTML='<p>Kunne ikke hente dine data. Tjek forbindelsen og genindlæs siden.</p>';return}
- starting=false;booted=true;draft=null;document.body.classList.remove('out');
+ starting=false;booted=true;draft=loadDraft();document.body.classList.remove('out');
  $('#loading').hidden=true;$('#app').hidden=false;$('#who').textContent=user?'Logget ind som '+user.email:'';setBrand(user?.user_metadata?.name||nameFromEmail(user?.email));
  if(/access_token|error_description/.test(location.hash))history.replaceState(null,'',APP_URL+'#oversigt');
- render();
+ render();checkStale();
 }
 sb.auth.onAuthStateChange((ev,session)=>{
  user=session?.user||null;
  if(ev==='PASSWORD_RECOVERY'){setTimeout(()=>showAuth('reset'),0);return}
  if(session){if(!booted&&authMode!=='reset')setTimeout(start,0)}
- else setTimeout(()=>showAuth('login'),0);
+ else{draft=null;setTimeout(()=>showAuth('login'),0)}
 });
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
